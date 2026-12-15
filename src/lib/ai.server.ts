@@ -13,7 +13,13 @@ export type ChatRequest = {
   model?: string;
 };
 
-export type ChatResponse = { choices?: { message?: { content?: string | null } }[] };
+export type ChatResponse = {
+  choices?: { message?: { content?: string | null } }[];
+  usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+};
+
+/** Running token totals for this process, so a scheduled run can report what it used. */
+export const aiUsage = { calls: 0, promptTokens: 0, completionTokens: 0 };
 
 type GatewayCode = 'cancelled' | 'timeout' | 'http' | 'config' | 'network';
 
@@ -57,5 +63,9 @@ export async function generateChatCompletion(
   if (!response.ok) {
     throw new GatewayError(`KI-tjenesten svarte ${response.status}`, 'http', response.status);
   }
-  return (await response.json()) as ChatResponse;
+  const json = (await response.json()) as ChatResponse;
+  aiUsage.calls += 1;
+  aiUsage.promptTokens += json.usage?.prompt_tokens ?? 0;
+  aiUsage.completionTokens += json.usage?.completion_tokens ?? 0;
+  return json;
 }

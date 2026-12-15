@@ -2,6 +2,7 @@
 // Usage: bun run scripts/ingest.ts
 // Needs: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, AI_API_KEY (see .env.example).
 import { supabaseAdmin as db } from '../src/integrations/supabase/client.server';
+import { aiUsage } from '../src/lib/ai.server';
 import { ingestNews } from '../src/lib/news.server';
 import { runSourceChecks } from '../src/lib/source-check.server';
 
@@ -29,7 +30,9 @@ for (let i = 0; i < 8 && timeLeft() > 30_000; i++) {
 const job = await db.from('news_job').select('status,message').eq('id', 'fetch-news').single();
 if (job.error) throw new Error(job.error.message);
 if (job.data.status === 'paused' || job.data.status === 'failed') {
+  console.log(`AI-forbruk i denne kjøringen: ${aiUsage.calls} kall, ${aiUsage.promptTokens} input-tokens, ${aiUsage.completionTokens} output-tokens`);
   console.error(`Jobben er ${job.data.status}: ${job.data.message ?? ''}`);
   process.exit(1);
 }
+console.log(`AI-forbruk i denne kjøringen: ${aiUsage.calls} kall, ${aiUsage.promptTokens} input-tokens, ${aiUsage.completionTokens} output-tokens`);
 console.log(`done in ${Math.round((Date.now() - started) / 1000)} s`);
