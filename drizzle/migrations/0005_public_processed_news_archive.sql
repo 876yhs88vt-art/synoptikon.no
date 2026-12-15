@@ -1,0 +1,3 @@
+ALTER POLICY "Public news events" ON public.news_events USING (EXISTS (SELECT 1 FROM public.news_articles article WHERE article.event_id = news_events.id AND article.processed = true AND article.excluded = false AND article.published_at <= now()));
+ALTER POLICY "Public processed news" ON public.news_articles USING (processed AND NOT excluded AND published_at <= now());
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON public.news_events, public.news_articles, public.news_job FROM anon, authenticated;

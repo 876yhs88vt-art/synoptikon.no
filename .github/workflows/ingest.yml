@@ -1,0 +1,27 @@
+name: Hent og analyser nyheter
+
+on:
+  schedule:
+    - cron: "*/10 * * * *" # GitHub kan forsinke planlagte kjøringer noen minutter
+  workflow_dispatch: {}
+
+# Aldri to kjøringer samtidig (databasen har også en lås).
+concurrency:
+  group: ingest
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install
+      - run: bun run scripts/ingest.ts
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          # AI_MODEL: gemini-3-flash-preview
+          # AI_BASE_URL: https://generativelanguage.googleapis.com/v1beta/openai

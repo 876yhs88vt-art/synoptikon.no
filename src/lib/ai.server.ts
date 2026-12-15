@@ -1,0 +1,61 @@
+// Thin client for any OpenAI-compatible chat-completions API. The default is Google's Gemini API,
+// which keeps the prompts and JSON output the pipeline was built with. Change provider or model
+// with environment variables only:
+//   AI_API_KEY   (required)  API key from the provider
+//   AI_BASE_URL  (optional)  default https://generativelanguage.googleapis.com/v1beta/openai
+//   AI_MODEL     (optional)  default gemini-3-flash-preview
+
+export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
+
+export type ChatRequest = {
+  messages: ChatMessage[];
+  response_format?: { type: 'json_object' };
+  model?: string;
+};
+
+export type ChatResponse = { choices?: { message?: { content?: string | null } }[] };
+
+type GatewayCode = 'cancelled' | 'timeout' | 'http' | 'config' | 'network';
+
+/** Carries the HTTP status so the ingestion job can pause on 402/403 and back off on 429. */
+export class GatewayError extends Error {
+  constructor(
+    message: string,
+    readonly code: GatewayCode,
+    readonly httpStatus?: number,
+  ) {
+    super(message);
+    this.name = 'GatewayError';
+  }
+}
+
+const DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai';
+const DEFAULT_MODEL = 'gemini-3-flash-preview';
+
+export async function generateChatCompletion(
+  request: ChatRequest,
+  options: { signal?: AbortSignal } = {},
+): Promise<ChatResponse> {
+  const key = process.env['AI_API_KEY'];
+  if (!key) throw new GatewayError('AI_API_KEY mangler.', 'config');
+  const base = (process.env['AI_BASE_URL'] || DEFAULT_BASE_URL).replace(/\/+$/, '');
+  const model = request.model || process.env['AI_MODEL'] || DEFAULT_MODEL;
+
+  let response: Response;
+  try {
+    response = await fetch(`${base}/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+      body: JSON.stringify({ model, messages: request.messages, response_format: request.response_format }),
+      signal: options.signal,
+    });
+  } catch (error) {
+    // Deadline aborts keep their own error name; news.server.ts treats them as "stop and resume later".
+    if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) throw error;
+    throw new GatewayError(error instanceof Error ? error.message : 'Nettverksfeil mot KI-tjenesten.', 'network');
+  }
+  if (!response.ok) {
+    throw new GatewayError(`KI-tjenesten svarte ${response.status}`, 'http', response.status);
+  }
+  return (await response.json()) as ChatResponse;
+}

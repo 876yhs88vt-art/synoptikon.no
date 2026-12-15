@@ -1,0 +1,5 @@
+export function newsHead(title: string, description: string, path: string) {
+  const url = `https://synoptikon.no${path}`;
+  const image = 'https://synoptikon.no/synoptikon-share.png';
+  return { meta: [{ title }, { name:'author',content:'Synoptikon' }, { name:'description',content:description }, { property:'og:title',content:title }, { property:'og:description',content:description }, { property:'og:type',content:'website' }, { property:'og:url',content:url }, { property:'og:image',content:image }, { property:'og:image:width',content:'1200' }, { property:'og:image:height',content:'630' }, { property:'og:image:alt',content:'Synoptikons S-symbol' }, { name:'twitter:title',content:title }, { name:'twitter:description',content:description }, { name:'twitter:card',content:'summary_large_image' }, { name:'twitter:image',content:image }, { name:'twitter:image:alt',content:'Synoptikons S-symbol' }], links:[{rel:'canonical',href:url}] };
+}

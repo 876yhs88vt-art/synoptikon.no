@@ -1,0 +1,13 @@
+import { describe,it,expect } from 'vitest';
+import { archiveWindow } from '@/lib/news-archive';
+import { filterStories,searchStories,rankStoriesInWindow,type NewsStory } from '@/lib/news';
+const story=(id:string,scope:string,count:number):NewsStory=>({id,title:'Norges Bank vedtar rente',scope,location:'Norge · Oslo',topic:'Økonomi',count,newest:'2026-11-19T12:00:00Z',articles:[]});
+describe('Archive and filter rules',()=>{
+ it('Alle includes both domestic and foreign news; scope filters stay separate',()=>{const rows=[story('a','Innenriks',4),story('b','Utenriks',2)];expect(filterStories(rows,'alle')).toHaveLength(2);expect(filterStories(rows,'innenriks').map(s=>s.id)).toEqual(['a']);expect(filterStories(rows,'utenriks').map(s=>s.id)).toEqual(['b']);});
+ it('Minst dekket includes exactly 1–3 sources and Mest dekket the rest',()=>{const rows=[0,1,2,3,4].map(n=>story(String(n),'Innenriks',n));expect(filterStories(rows,'alle','minst').map(s=>s.count)).toEqual([1,2,3]);expect(filterStories(rows,'alle','mest').map(s=>s.count)).toEqual([4]);});
+ it('searches keywords without dropping sibling newspaper coverage',()=>{const s={...story('a','Innenriks',2),articles:[{url:'a',source_id:'nrk',headline:'Rentekutt i morgen',published_at:'2026-11-19T12:00:00Z',event_id:'a',tone:'Nøktern'},{url:'b',source_id:'vg',headline:'Banken tar grep',published_at:'2026-11-19T12:00:00Z',event_id:'a',tone:'Nøktern'}]};expect(searchStories([s],'RENTEKUTT')[0]?.articles).toHaveLength(2);expect(searchStories([s],'Oslo')).toHaveLength(1);expect(searchStories([s],'fotball')).toHaveLength(0);});
+ it('uses the complete Norwegian calendar day in winter',()=>{expect(archiveWindow('2026-11-19',Date.parse('2026-11-21'))).toEqual({start:Date.parse('2026-11-18T23:00:00Z')-1,end:Date.parse('2026-11-19T23:00:00Z')-1});});
+ it('handles the 23-hour spring day and 25-hour autumn day',()=>{const now=Date.parse('2026-12-01');const spring=archiveWindow('2026-03-29',now),autumn=archiveWindow('2026-10-25',now);expect(spring.end-spring.start).toBe(23*3600000);expect(autumn.end-autumn.start).toBe(25*3600000);});
+ it('rejects impossible dates',()=>{expect(()=>archiveWindow('2026-02-30')).toThrow();});
+ it('ranks historical events by independent sources in the selected window',()=>{const win=archiveWindow('2026-11-19',Date.parse('2026-11-21'));const a=(source_id:string,event_id:string)=>({url:source_id+event_id,source_id,event_id,headline:'News',tone:'Nøktern',event_role:'aktuell',published_at:'2026-11-19T10:00:00Z'});expect(rankStoriesInWindow([{id:'a',title:'a'},{id:'b',title:'b'}],[a('nrk','a'),a('nrk','a'),a('nrk','b'),a('vg','b')],win.start,win.end).map(s=>s.count)).toEqual([2,1]);});
+});
