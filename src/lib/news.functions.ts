@@ -14,7 +14,8 @@ const publicAngleVariants = (value: unknown) => z.array(z.object({
 })).catch([]).parse(value).map(({ difference_evidence: _internal, ...variant }) => variant);
 
 export const getNews = createServerFn({ method: 'GET' }).handler(() => ttlCached('news', 60_000, async () => {
-  const url = process.env['SUPABASE_URL'], key = process.env['SUPABASE_PUBLISHABLE_KEY'];
+  const { runtimeEnv } = await import('./runtime-env.server');
+  const url = await runtimeEnv('SUPABASE_URL'), key = await runtimeEnv('SUPABASE_PUBLISHABLE_KEY');
   if (!url || !key) throw new Error('Nyhetstjenesten er ikke tilgjengelig.');
   const db = createClient<Database>(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: (input,init) => { const headers = new Headers(init?.headers); if (key.startsWith('sb_')) headers.delete('Authorization'); headers.set('apikey',key); return fetch(input,{ ...init,headers }); } } });
   const cutoff = new Date(Date.now()-86400000).toISOString();
@@ -41,7 +42,8 @@ export const getArchive = createServerFn({ method:'GET' })
   .inputValidator(z.object({date:z.string().max(10),q:z.string().max(120)}))
   .handler(({data})=>ttlCached(`archive:${data.date}:${data.q.trim().toLowerCase()}`,120_000,async()=>{
     const window = archiveWindow(data.date);
-    const url=process.env['SUPABASE_URL'],key=process.env['SUPABASE_PUBLISHABLE_KEY'];
+    const { runtimeEnv } = await import('./runtime-env.server');
+    const url=await runtimeEnv('SUPABASE_URL'),key=await runtimeEnv('SUPABASE_PUBLISHABLE_KEY');
     if (!url||!key) throw new Error('Arkivet er ikke tilgjengelig.');
     const db=createClient<Database>(url,key,{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:(input,init)=>{const headers=new Headers(init?.headers);if(key.startsWith('sb_'))headers.delete('Authorization');headers.set('apikey',key);return fetch(input,{...init,headers});}}});
     const articles: (NewsArticle & {storage_url:string})[]=[];
