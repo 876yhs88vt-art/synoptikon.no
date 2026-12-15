@@ -47,18 +47,27 @@ export async function generateChatCompletion(
   const base = (process.env['AI_BASE_URL'] || DEFAULT_BASE_URL).replace(/\/+$/, '');
   const model = request.model || process.env['AI_MODEL'] || DEFAULT_MODEL;
 
-  let response: Response;
-  try {
-    response = await fetch(`${base}/chat/completions`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-      body: JSON.stringify({ model, messages: request.messages, response_format: request.response_format }),
-      signal: options.signal,
-    });
-  } catch (error) {
-    // Deadline aborts keep their own error name; news.server.ts treats them as "stop and resume later".
-    if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) throw error;
-    throw new GatewayError(error instanceof Error ? error.message : 'Nettverksfeil mot KI-tjenesten.', 'network');
+  // Overloaded (503), rate-limited (429) or other 5xx answers are usually gone within seconds: retry
+  // a couple of times with a short pause, but never past the caller's deadline (the signal).
+  const delays = [3000, 8000];
+  let response: Response | undefined;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      response = await fetch(`${base}/chat/completions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+        body: JSON.stringify({ model, messages: request.messages, response_format: request.response_format }),
+        signal: options.signal,
+      });
+    } catch (error) {
+      // Deadline aborts keep their own error name; news.server.ts treats them as "stop and resume later".
+      if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) throw error;
+      throw new GatewayError(error instanceof Error ? error.message : 'Nettverksfeil mot KI-tjenesten.', 'network');
+    }
+    const retryable = response.status === 429 || response.status >= 500;
+    const delay = delays[attempt];
+    if (response.ok || !retryable || delay === undefined || options.signal?.aborted) break;
+    await new Promise(resolve => setTimeout(resolve, delay));
   }
   if (!response.ok) {
     throw new GatewayError(`KI-tjenesten svarte ${response.status}`, 'http', response.status);
