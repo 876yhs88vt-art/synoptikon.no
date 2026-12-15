@@ -89,7 +89,9 @@ async function fetchFeeds(previous: SourceStatus[], validators: Validators, toke
 // Called only after managed scheduler authentication. Each run is bounded by INGESTION_BUDGET.runMs
 // so it finishes before the cloud cancels background work; unfinished work stays queued in the database.
 export async function ingestNews(kind: Kind = 'hourly', startedAt = Date.now()) {
-  const deadline = startedAt + INGESTION_BUDGET.runMs;
+  // Workers must stop within ~24 s; a scheduled Node job (GitHub Actions) may set INGEST_RUN_MS higher (under the 2-minute lease).
+  const runMs = Math.min(100_000, Number(process.env['INGEST_RUN_MS']) || INGESTION_BUDGET.runMs);
+  const deadline = startedAt + runMs;
   const remaining = () => deadline - Date.now();
   const token = crypto.randomUUID();
   const lease = await db.rpc('acquire_news_lease', { token });
@@ -204,9 +206,11 @@ export async function ingestNews(kind: Kind = 'hourly', startedAt = Date.now()) 
   } catch (error) {
     console.error('fetch-news failed', error);
     const status = error instanceof GatewayError ? error.httpStatus : undefined;
-    const message = status === 402 ? 'KI-innhenting er satt på pause: sjekk kvoten eller betalingen hos KI-leverandøren før gjenopptakelse.' : status === 403 ? 'KI-tilgang ble avvist. Tilgangen må gjenopprettes før ny innhenting.' : status === 429 ? 'KI er midlertidig opptatt. Nytt forsøk ved neste automatiske oppdatering.' : 'Innhentingen stoppet. Forrige nyhetsoversikt er bevart; kontroller jobben før gjenopptakelse.';
+    // Rate limits, overloaded AI (5xx) and network blips are temporary: retry at the next run instead of locking the job.
+    const transient = error instanceof GatewayError && (status === 429 || (status ?? 0) >= 500 || error.code === 'network');
+    const message = status === 402 ? 'KI-innhenting er satt på pause: sjekk kvoten eller betalingen hos KI-leverandøren før gjenopptakelse.' : status === 403 ? 'KI-tilgang ble avvist. Tilgangen må gjenopprettes før ny innhenting.' : transient ? 'KI er midlertidig opptatt. Nytt forsøk ved neste automatiske oppdatering.' : 'Innhentingen stoppet. Forrige nyhetsoversikt er bevart; kontroller jobben før gjenopptakelse.';
     const now = new Date().toISOString();
-    await db.from('news_job').update({ status: status === 429 ? 'idle' : status === 402 || status === 403 ? 'paused' : 'failed', message, last_run_at: now, last_processed: processed, ...(processed ? { last_data_at: now } : {}), lease_until: null, lease_token: null }).eq('lease_token', token);
+    await db.from('news_job').update({ status: transient ? 'idle' : status === 402 || status === 403 ? 'paused' : 'failed', message, last_run_at: now, last_processed: processed, ...(processed ? { last_data_at: now } : {}), lease_until: null, lease_token: null }).eq('lease_token', token);
     return { message, pending: null as number | null };
   }
 }

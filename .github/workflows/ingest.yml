@@ -23,5 +23,6 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          INGEST_RUN_MS: "90000" # 90 s per runde (Workers-grensen på 24 s gjelder ikke her)
           # AI_MODEL: gemini-3-flash-preview
           # AI_BASE_URL: https://generativelanguage.googleapis.com/v1beta/openai
