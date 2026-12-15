@@ -1,4 +1,12 @@
 -- Synoptikon: komplett databaseskjema. Kjør hele filen én gang i Supabase -> SQL Editor på et tomt prosjekt.
+-- Nullstiller først: trygt å kjøre på nytt hvis et tidligere forsøk stoppet halvveis.
+DROP TABLE IF EXISTS public.news_articles, public.news_events, public.news_job CASCADE;
+DO $reset$ DECLARE r record; BEGIN
+  FOR r IN SELECT p.oid::regprocedure AS sig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='public' AND p.proname IN ('acquire_news_lease','commit_news_batch','refresh_news_events','claim_source_checks','news_original_id','merge_news_feed_article','save_news_feed')
+  LOOP EXECUTE 'DROP FUNCTION '||r.sig||' CASCADE'; END LOOP;
+END $reset$;
+
 
 -- ===== 0000_news_pipeline.sql =====
 CREATE TABLE public.news_events (id text PRIMARY KEY, title text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
@@ -470,13 +478,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.news_original_id(text,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.news_original_id(text,text) TO service_role;
-UPDATE public.news_articles SET original_id=public.news_original_id(source_id,url),current_url=url,observed_at=COALESCE(processed_at,source_checked_at,published_at);
-CREATE TEMP TABLE original_aliases AS
-SELECT url,first_value(url) OVER(PARTITION BY source_id,original_id ORDER BY observed_at DESC,source_checked_at DESC NULLS LAST,url) AS canonical FROM public.news_articles;
-UPDATE public.news_articles a SET superseded_by=x.canonical,excluded=true,processed=true,source_checked_at=COALESCE(a.source_checked_at,now()),source_claimed_until=NULL FROM original_aliases x WHERE a.url=x.url AND x.url<>x.canonical;
-DROP TABLE original_aliases;
-UPDATE public.news_articles a SET source_check=COALESCE(a.source_check,(SELECT b.source_check FROM public.news_articles b WHERE b.superseded_by=a.url AND b.source_check IS NOT NULL ORDER BY b.source_checked_at DESC NULLS LAST LIMIT 1)) WHERE a.superseded_by IS NULL;
-UPDATE public.news_events e SET needs_refresh=true,angle_summary=NULL,angle_summary_at=NULL,angle_article_urls='[]'::jsonb,angle_variants='[]'::jsonb WHERE EXISTS(SELECT 1 FROM public.news_articles a WHERE a.event_id=e.id AND a.superseded_by IS NOT NULL);
 CREATE UNIQUE INDEX news_articles_original_unique ON public.news_articles(source_id,original_id) WHERE superseded_by IS NULL;
 COMMENT ON COLUMN public.news_articles.url IS 'Immutable storage key for transactional article assignments; use current_url for the current original-article link.';
 COMMENT ON COLUMN public.news_articles.original_id IS 'Publisher-scoped stable original article ID; exact URL fallback where no supported publisher ID exists.';
