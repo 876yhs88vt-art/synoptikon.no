@@ -25,7 +25,7 @@ export const SOURCES = [
   { id: 'filter', name: 'Filter Nyheter', short: 'FN', feed: null, major: false },
   { id: 'altinget', name: 'Altinget', short: 'AL', feed: 'https://www.altinget.no/rss', major: false },
   { id: 'dn', name: 'Dagens Næringsliv', short: 'DN', feed: 'https://services.dn.no/api/feed/rss/', major: true },
-  { id: 'fa', name: 'Finansavisen', short: 'FA', feed: null, major: true },
+  { id: 'fa', name: 'Finansavisen', short: 'FA', feed: 'https://ws.finansavisen.no/api/articles.rss', major: true },
   { id: 'e24', name: 'E24', short: 'E24', feed: 'https://e24.no/rss2/', major: true },
 ] as const;
 // Sources kept in the list (so old articles still resolve a name) but no longer fetched or shown.
