@@ -8,7 +8,7 @@ import { getNews } from '@/lib/news.functions';
 import { filterStories, parseNewsFilters, parseExpanded, parseSort, sortStories, splitByOsloDay } from '@/lib/news';
 import { newsHead } from '@/lib/news-head';
 import { useNewsView } from '@/hooks/use-news-view';
-const newsQuery = queryOptions({ queryKey:['news'],queryFn:()=>getNews(),staleTime:60000 });
+const newsQuery = queryOptions({ queryKey:['news'],queryFn:async()=>{try{return await getNews();}catch{await new Promise(r=>setTimeout(r,500));return getNews();}},staleTime:60000 });
 export const Route = createFileRoute('/')({
  validateSearch:(s:Record<string,unknown>)=>({...parseNewsFilters(s),expanded:parseExpanded(s),...(parseSort(s)==='dekning'?{sort:'dekning' as const}:{})}),
  search:{middlewares:[stripSearchParams({filter:'alle',coverage:'alle',expanded:false})]},
