@@ -1,5 +1,5 @@
 import { describe,it,expect } from 'vitest';
-import { rankStories,within24Hours,isBlindspot,isMostCovered,newspaperHeadlines,filterStories,parseNewsFilters,splitByOsloDay,SOURCES,type NewsArticle,type NewsStory } from '@/lib/news';
+import { rankStories,within24Hours,isBlindspot,isMostCovered,newspaperHeadlines,filterStories,parseNewsFilters,splitByOsloDay,SOURCES,isActiveSource,type NewsArticle,type NewsStory } from '@/lib/news';
 const now = Date.parse('2026-11-19T18:00:00Z');
 const article = (source_id:string,event_id:string,published_at='2026-11-19T16:00:00Z'):NewsArticle => ({url:source_id+event_id,source_id,event_id,published_at,headline:'test',tone:'Nøktern',event_role:'aktuell'});
 describe('Editorial rules', () => {
@@ -16,6 +16,7 @@ describe('Editorial rules', () => {
  it('blindspot means exactly 1–3 editorial sources',()=>{expect([0,1,2,3,4,19].filter(isBlindspot)).toEqual([1,2,3]);});
  it('mest dekket means four or more editorial sources',()=>{expect([0,1,2,3,4,19].filter(isMostCovered)).toEqual([4,19]);});
  it('keeps all stories rather than limiting to five',()=>{const e=Array.from({length:8},(_,i)=>({id:String(i),title:String(i)}));expect(rankStories(e,e.map(x=>article('nrk',x.id)),now)).toHaveLength(8);});
+ it('keeps iNyheter and Subjekt listed but inactive (21 active sources)',()=>{expect(SOURCES.filter(isActiveSource)).toHaveLength(21);expect(SOURCES.filter(s=>!isActiveSource(s)).map(s=>s.id)).toEqual(['inyheter','subjekt']);});
  it('contains exactly the 23 requested editorial sources',()=>{expect(SOURCES).toHaveLength(23);expect(SOURCES.map(s=>s.name)).toEqual(['NRK','VG','Aftenposten','Dagbladet','TV 2','Nettavisen','ABC Nyheter','Klassekampen','Dagsavisen','Morgenbladet','Dag og Tid','Nationen','Vårt Land','Dagen','Document','iNyheter','Subjekt','FriFagbevegelse','Filter Nyheter','Altinget','Dagens Næringsliv','Finansavisen','E24']);});
  it('shows only the newest headline from each newspaper',()=>{const old=article('e24','a');const newest={...article('e24','a','2026-11-19T17:00:00Z'),url:'new',headline:'Newest'};const rows=newspaperHeadlines([old,article('nrk','a'),newest]);expect(rows).toHaveLength(2);expect(rows[0]?.article).toEqual(newest);});
  it('counts four additional articles when a newspaper published five',()=>{expect(newspaperHeadlines(Array.from({length:5},(_,i)=>({...article('e24','a'),url:String(i)})))[0]?.additional).toBe(4);});

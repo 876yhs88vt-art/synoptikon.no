@@ -13,7 +13,7 @@ export const Route = createFileRoute('/')({
  validateSearch:(s:Record<string,unknown>)=>({...parseNewsFilters(s),expanded:parseExpanded(s),...(parseSort(s)==='dekning'?{sort:'dekning' as const}:{})}),
  search:{middlewares:[stripSearchParams({filter:'alle',coverage:'alle',expanded:false})]},
  loader:({context})=>context.queryClient.ensureQueryData(newsQuery),
- head:()=>newsHead('Synoptikon – Norske nyheter, sett fra alle sider','Dagens nyheter fra 23 norske medier. Se hvem som dekker saken, og hvordan de presenterer den.','/'),
+ head:()=>newsHead('Synoptikon – Norske nyheter, sett fra alle sider','Dagens nyheter fra 21 norske medier. Se hvem som dekker saken, og hvordan de presenterer den.','/'),
  component:Index,
  errorComponent:()=>{const router=useRouter();return <main className="mx-auto max-w-3xl px-5 py-12"><h1 className="font-display text-2xl">Nyhetene kunne ikke lastes</h1><Button className="mt-5" onClick={()=>router.invalidate()}>Prøv igjen</Button></main>;},
  notFoundComponent:()=> <p>Ingen nyhetsoversikt funnet.</p>,

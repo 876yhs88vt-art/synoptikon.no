@@ -3,7 +3,7 @@ import { XMLParser } from 'fast-xml-parser';
 import { generateChatCompletion, GatewayError } from './ai.server';
 import { z } from 'zod';
 import { supabaseAdmin as db } from '@/integrations/supabase/client.server';
-import { SOURCES, within24Hours, type SourceStatus } from './news';
+import { SOURCES, isActiveSource, within24Hours, type SourceStatus } from './news';
 import { CLASSIFICATION_INSTRUCTIONS, REFRESH_INSTRUCTIONS, ROLE_INSTRUCTIONS, modelArticle, parseArticleRoles, parseAssignments, parseRefresh, refreshInput, type RefreshArticle } from './news-classification';
 import { toStoredAngleVariants } from './news-angle-variants';
 import { ACTION_LINE_INSTRUCTIONS, normalizeActionLine, parseActionLineResponse, type ActionEvidence, type ActionLine } from './news-action-line';
@@ -51,7 +51,7 @@ async function fetchFeeds(previous: SourceStatus[], validators: Validators, toke
   // All feeds in parallel with a short timeout keeps the step well inside the run deadline.
   // Conditional requests (ETag / Last-Modified) let unchanged feeds answer 304 without a body.
   const next: Validators = { ...validators };
-  const statuses = await Promise.all(SOURCES.map(async (source): Promise<SourceStatus> => {
+  const statuses = await Promise.all(SOURCES.filter(isActiveSource).map(async (source): Promise<SourceStatus> => {
     if (!source.feed) return { id: source.id, status: 'unavailable', count: 0, message: 'Ingen verifisert åpen RSS-strøm.' };
     try {
       const response = await fetch(source.feed, { signal: AbortSignal.timeout(INGESTION_BUDGET.feedTimeoutMs), headers: { Accept: 'application/rss+xml, application/xml, text/xml', ...conditionalHeaders(validators[source.id]) } });

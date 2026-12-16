@@ -2,7 +2,11 @@ import { createServerFn } from '@tanstack/react-start';
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import type { Database } from '@/integrations/supabase/types';
-import { rankStories, rankStoriesInWindow, searchStories, type SourceStatus, type NewsArticle } from './news';
+import { rankStories, rankStoriesInWindow, searchStories, isActiveSource, SOURCES, type SourceStatus, type NewsArticle } from './news';
+
+// Articles from sources that have been switched off must not count towards rankings or show up on cards.
+const activeSourceIds = new Set(SOURCES.filter(isActiveSource).map(s => s.id as string));
+const onlyActive = <T extends { source_id: string }>(list: T[]) => list.filter(a => activeSourceIds.has(a.source_id));
 import { archiveWindow } from './news-archive';
 import type { SourceCheck } from './news-page-credits';
 import { normalizeActionLine } from './news-action-line';
@@ -26,6 +30,7 @@ export const getNews = createServerFn({ method: 'GET' }).handler(() => ttlCached
     articles.push(...result.data.map(a => ({ ...a, storage_url:a.url, url:a.current_url??a.url, source_check: a.source_check as SourceCheck | null })));
     if (result.data.length < 1000) break;
   }
+  articles.splice(0, articles.length, ...onlyActive(articles));
   const eventIds = [...new Set(articles.flatMap(a => a.event_id ? [a.event_id] : []))];
   const events = [];
   for (let offset = 0; offset < eventIds.length; offset += 200) {
@@ -55,6 +60,7 @@ export const getArchive = createServerFn({ method:'GET' })
       if(result.data.length<1000)break;
       if(offset===5000)truncated=true;
     }
+    articles.splice(0, articles.length, ...onlyActive(articles));
     const ids=[...new Set(articles.flatMap(a=>a.event_id?[a.event_id]:[]))];const events=[];
     for(let offset=0;offset<ids.length;offset+=200){
       const result=await db.from('news_events').select('id,title,scope,location,topic,angle_summary,angle_summary_at,angle_article_urls,angle_variants,keywords,action_line,action_line_at').in('id',ids.slice(offset,offset+200));

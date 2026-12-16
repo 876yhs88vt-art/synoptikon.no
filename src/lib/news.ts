@@ -28,6 +28,11 @@ export const SOURCES = [
   { id: 'fa', name: 'Finansavisen', short: 'FA', feed: null, major: true },
   { id: 'e24', name: 'E24', short: 'E24', feed: 'https://e24.no/rss2/', major: true },
 ] as const;
+// Sources kept in the list (so old articles still resolve a name) but no longer fetched or shown.
+// iNyheter: not covered by PFU per Norsk Redaktørforening (checked 2026-12-16). Subjekt: culture-focused outlet.
+// To bring one back, delete its id here.
+export const INACTIVE_SOURCE_IDS: ReadonlySet<string> = new Set(['inyheter', 'subjekt']);
+export const isActiveSource = (source: { id: string }) => !INACTIVE_SOURCE_IDS.has(source.id);
 export type Tone = 'Nøktern' | 'Kritisk' | 'Klikkagn' | 'Optimistisk';
 export type NewsArticle = { url: string; source_id: string; headline: string; summary?: string | null; published_at: string; event_id: string | null; tone: string | null; source_check?: SourceCheck | null; event_role?: string | null; card_relevant?: boolean | null; original_id?: string | null; observed_at?: string | null; storage_url?: string };
 export type NewsEvent = { id: string; title: string; scope?: string | null; location?: string | null; topic?: string | null; angle_summary?: string | null; angle_summary_at?: string | null; angle_article_urls?: string[] | null; angle_variants?: StoredAngleVariant[] | null; keywords?: string | null; action_line?: ActionLine | null; action_line_at?: string | null };
