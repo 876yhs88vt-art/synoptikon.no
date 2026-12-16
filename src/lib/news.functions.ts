@@ -22,7 +22,7 @@ export const getNews = createServerFn({ method: 'GET' }).handler(() => ttlCached
   const articles: (NewsArticle & {storage_url:string})[] = [];
   for (let offset = 0; ; offset += 1000) {
     const result = await db.from('news_articles').select('url,source_id,headline,summary,published_at,event_id,tone,source_check,event_role,card_relevant,original_id,current_url,observed_at').is('superseded_by',null).gt('published_at',cutoff).order('url').range(offset,offset+999);
-    if (result.error) throw new Error('Nyhetene kunne ikke lastes.');
+    if (result.error) { console.error('getNews articles query failed:', result.error.message, result.error.code); throw new Error('Nyhetene kunne ikke lastes.'); }
     articles.push(...result.data.map(a => ({ ...a, storage_url:a.url, url:a.current_url??a.url, source_check: a.source_check as SourceCheck | null })));
     if (result.data.length < 1000) break;
   }
@@ -30,11 +30,11 @@ export const getNews = createServerFn({ method: 'GET' }).handler(() => ttlCached
   const events = [];
   for (let offset = 0; offset < eventIds.length; offset += 200) {
     const result = await db.from('news_events').select('id,title,scope,location,topic,angle_summary,angle_summary_at,angle_article_urls,angle_variants,keywords,action_line,action_line_at').in('id',eventIds.slice(offset,offset+200));
-    if (result.error) throw new Error('Sakene kunne ikke lastes.');
+    if (result.error) { console.error('getNews events query failed:', result.error.message, result.error.code); throw new Error('Sakene kunne ikke lastes.'); }
     events.push(...result.data.map(event => ({ ...event, action_line: normalizeActionLine(event.action_line), angle_article_urls: z.array(z.string()).catch([]).parse(event.angle_article_urls).map(url=>currentAddress(url,articles)), angle_variants: publicAngleVariants(event.angle_variants).map(v=>({...v,article_urls:v.article_urls.map(url=>currentAddress(url,articles))})) })));
   }
   const job = await db.from('news_job').select('status,message,updated_at,sources,pending,last_run_at,last_success_at,last_data_at,last_processed').eq('id','fetch-news').maybeSingle();
-  if (job.error) throw new Error('Innhentingsstatus kunne ikke lastes.');
+  if (job.error) { console.error('getNews job query failed:', job.error.message, job.error.code); throw new Error('Innhentingsstatus kunne ikke lastes.'); }
   const sources = z.array(z.object({ id:z.string(), status:z.enum(['ok','error','unavailable']), count:z.number(), message:z.string().optional() })).safeParse(job.data?.sources);
   return { stories: rankStories(events,articles), job: job.data ? { status: job.data.status, message: job.data.message, updated_at: job.data.updated_at, pending: job.data.pending, last_run_at: job.data.last_run_at, last_success_at: job.data.last_success_at, last_data_at: job.data.last_data_at, last_processed: job.data.last_processed } : null, sources: sources.success ? sources.data as SourceStatus[] : [] };
 }));
