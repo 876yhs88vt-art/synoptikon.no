@@ -6,7 +6,7 @@ import { newsHead } from '@/lib/news-head';
 import { NewsUpdated } from '@/components/news-updated';
 
 // Fyll inn kontaktadressen her, så vises den på siden og i bunnteksten.
-export const CONTACT_EMAIL = '';
+export const CONTACT_EMAIL = 'synoptikon@outlook.com';
 const osloTime = (iso: string | null | undefined) => iso ? new Date(iso).toLocaleString('nb-NO', { timeZone: 'Europe/Oslo', dateStyle: 'short', timeStyle: 'short' }) : 'Ikke registrert ennå';
 const statusQuery=queryOptions({queryKey:['news'],queryFn:()=>getNews(),staleTime:60000});
 export const Route=createFileRoute('/metode')({
