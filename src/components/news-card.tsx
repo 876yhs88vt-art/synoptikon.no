@@ -13,6 +13,9 @@ import { NewsActionKeywords } from './news-action-keywords';
 const toneClass: Record<Tone,string> = { Nøktern:'bg-tone-neutral text-tone-neutral-fg', Kritisk:'bg-tone-critical text-tone-critical-fg', Klikkagn:'bg-tone-click text-tone-click-fg', Optimistisk:'bg-tone-positive text-tone-positive-fg' };
 const topicIcons: Record<string,(p:{className?:string})=>React.ReactElement> = { Politikk:PolitikkIcon, Økonomi:OkonomiIcon, 'Sikkerhet & konflikt':SikkerhetIcon, 'Jus & krim':JusIcon, 'Klima & miljø':KlimaIcon, Helse:HelseIcon, Teknologi:TeknologiIcon, Samfunn:SamfunnIcon };
 const topicColor: Record<string,string> = { Politikk:'bg-tag-politikk', Økonomi:'bg-tag-okonomi', 'Sikkerhet & konflikt':'bg-tag-sikkerhet', 'Jus & krim':'bg-tag-jus', 'Klima & miljø':'bg-tag-klima', Helse:'bg-tag-helse', Teknologi:'bg-tag-teknologi', Samfunn:'bg-tag-samfunn' };
+// Shared formatters: calling toLocale*String with options builds a new formatter every time, which was a large part of the render cost.
+const cardDate = new Intl.DateTimeFormat('nb-NO',{day:'numeric',month:'short',timeZone:'Europe/Oslo'});
+const cardTime = new Intl.DateTimeFormat('nb-NO',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Oslo'});
 export const COMPACT_ROWS = 3;
 export const coverageInfo = (period: string) => `Viser kvalifisert aktuell dekning i tilgjengelige åpne nyhetsstrømmer (RSS) for ${period}. Grå merker betyr at mediet ikke har en registrert, kvalifisert sak om utviklingen i strømmen. Flere medier med samme dokumenterte opphav og overskrift teller som flere publiserende medier, men én felles vinkel – ikke som uavhengige bekreftelser.`;
 function SourceBadge({a,url,paper}:{a:Attribution;url:string;paper:string}) {
@@ -91,7 +94,7 @@ export function NewsCard({story,expanded=false,resetGroups=0,onExpandedChange,co
     const date=new Date(a.published_at);
     return <div className={`${rowGrid} py-2.5 ${highlighted?'bg-accent':''} ${active&&!highlighted?'opacity-40':''}`}>
       <div className="col-start-1 row-span-2 row-start-1 self-start"><SourceBadge a={row.attribution} url={a.url} paper={source?.name??a.source_id}/></div>
-      <div className="col-start-2 row-start-1 min-w-0 text-xs text-muted-foreground"><span className="break-words font-semibold">{source?.name??a.source_id}{sharedCount>1?' m.fl.':''}</span><time dateTime={a.published_at} className="mt-0.5 block text-[10px]">{date.toLocaleDateString('nb-NO',{day:'numeric',month:'short',timeZone:'Europe/Oslo'})} · {date.toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Oslo'})}</time></div>
+      <div className="col-start-2 row-start-1 min-w-0 text-xs text-muted-foreground"><span className="break-words font-semibold">{source?.name??a.source_id}{sharedCount>1?' m.fl.':''}</span><time dateTime={a.published_at} className="mt-0.5 block text-[10px]">{cardDate.format(date)} · {cardTime.format(date)}</time></div>
       <a href={a.url} target="_blank" rel="noopener noreferrer" className="col-start-2 row-start-2 min-w-0 break-words text-sm leading-relaxed text-foreground underline-offset-4 hover:underline md:col-start-3 md:row-start-1">{a.headline}<ArrowUpRight className="ml-1 inline size-3 text-muted-foreground"/></a>
       <span className="col-start-3 row-span-2 row-start-1 min-w-0 self-start justify-self-end md:col-start-4">{tone?<span className={`inline-block max-w-full break-words rounded-full px-2 py-1 text-[10px] font-medium ${toneClass[tone]}`}>{tone}</span>:<span className="block text-right text-[10px] leading-tight text-muted-foreground">Vinkling ikke vurdert</span>}</span>
     </div>;

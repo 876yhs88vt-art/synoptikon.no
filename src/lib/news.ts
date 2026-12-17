@@ -79,11 +79,12 @@ export function isBlindspot(count: number) { return count >= 1 && count <= 3; }
 /** «Mest dekket» is the complement of the blindspot: four or more publishing media. */
 export function isMostCovered(count: number) { return count >= 4; }
 export type CoverageFilter = 'alle' | 'mest' | 'minst';
+// Building an Intl.DateTimeFormat is slow, so it is created once instead of once per story.
+const osloDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Oslo', year: 'numeric', month: '2-digit', day: '2-digit' });
 export function isOsloToday(date: string, now = new Date()) {
   const stamp = Date.parse(date);
   if (!Number.isFinite(stamp)) return false;
-  const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Oslo', year: 'numeric', month: '2-digit', day: '2-digit' });
-  return day.format(new Date(stamp)) === day.format(now);
+  return osloDay.format(new Date(stamp)) === osloDay.format(now);
 }
 export function splitByOsloDay(stories: NewsStory[], now = new Date()) {
   const today: NewsStory[] = [];

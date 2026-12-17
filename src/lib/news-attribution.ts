@@ -28,7 +28,20 @@ function sentenceAround(text: string, index: number) {
 const fmt = (iso: string) => new Intl.DateTimeFormat('nb-NO', { timeZone: 'Europe/Oslo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
 /** Credits documented on the article page take precedence; RSS-ingress credits are kept as additional sources. */
-export function classifyAttribution(article: Pick<NewsArticle, 'source_id' | 'headline' | 'summary'> & { source_check?: SourceCheck | null }): Attribution {
+type AttributionInput = Pick<NewsArticle, 'source_id' | 'headline' | 'summary'> & { source_check?: SourceCheck | null };
+// Classifying an article parses its text, and every card does it for every article on every render. The result depends only on
+// these four fields, so it is cached (bounded) and shared between requests that hit the same server instance.
+const attributionCache = new Map<string, Attribution>();
+export function classifyAttribution(article: AttributionInput): Attribution {
+  const key = `${article.source_id}\u0000${article.headline}\u0000${article.summary ?? ''}\u0000${article.source_check ? JSON.stringify(article.source_check) : ''}`;
+  const hit = attributionCache.get(key);
+  if (hit) return hit;
+  const result = classifyAttributionUncached(article);
+  if (attributionCache.size >= 6000) attributionCache.clear();
+  attributionCache.set(key, result);
+  return result;
+}
+function classifyAttributionUncached(article: AttributionInput): Attribution {
   const check = article.source_check;
   const publisher = SOURCES.find(s => s.id === article.source_id)?.name ?? article.source_id;
   // Historical results stay visibly historical; do not turn an old category into a new conclusion.
