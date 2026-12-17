@@ -70,6 +70,9 @@ export async function generateChatCompletion(
     await new Promise(resolve => setTimeout(resolve, delay));
   }
   if (!response.ok) {
+    // The provider's explanation (e.g. which quota was hit) goes to the job log only, never to visitors.
+    const detail = await response.text().then(t => t.slice(0, 600)).catch(() => '');
+    console.error(`KI-tjenesten svarte ${response.status}: ${detail}`);
     throw new GatewayError(`KI-tjenesten svarte ${response.status}`, 'http', response.status);
   }
   const json = (await response.json()) as ChatResponse;
