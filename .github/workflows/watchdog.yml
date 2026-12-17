@@ -1,0 +1,46 @@
+name: Vaktpost (varsler hvis nyhetene ikke oppdateres)
+
+on:
+  schedule:
+    - cron: "17 * * * *" # hver time
+  workflow_dispatch: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      # Bruker kun den offentlige leseløsningen (samme som nettsiden). Ingen hemmeligheter.
+      # Feiler (og GitHub sender e-post) hvis jobben er stoppet, eller hvis det ikke har
+      # vært en vellykket innhenting på over 90 minutter (altså flere kjøringer på rad uten resultat).
+      - name: Sjekk innhentingsstatus
+        env:
+          SUPABASE_URL: https://ysxtxxhsgxfciidsggnj.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_sN09ZoGSzJEK8JrgS19tsw_aYMXVNZc
+          MAX_AGE_MIN: "90"
+        run: |
+          set -euo pipefail
+          for i in 1 2 3; do
+            body=$(curl -sS --fail --max-time 20 \
+              -H "apikey: $SUPABASE_PUBLISHABLE_KEY" -H "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
+              "$SUPABASE_URL/rest/v1/news_job?id=eq.fetch-news&select=status,message,last_success_at,updated_at") && break
+            echo "Forsøk $i feilet, prøver igjen"; sleep 15; body=""
+          done
+          [ -n "$body" ] || { echo "::error::Får ikke kontakt med databasen"; exit 1; }
+          echo "$body"
+          python3 - "$body" <<'PY'
+          import json, sys, datetime as dt, os
+          rows = json.loads(sys.argv[1])
+          if not rows:
+              print("::error::Fant ingen jobbrad"); sys.exit(1)
+          r = rows[0]
+          if r["status"] in ("paused", "failed"):
+              print(f"::error::Jobben er {r['status']}: {r.get('message')}"); sys.exit(1)
+          ts = r.get("last_success_at") or r.get("updated_at")
+          if not ts:
+              print("::error::Ingen tidsstempel for siste vellykkede kjøring"); sys.exit(1)
+          age = (dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(ts.replace("Z", "+00:00"))).total_seconds() / 60
+          print(f"Siste vellykkede innhenting for {age:.0f} minutter siden")
+          if age > float(os.environ["MAX_AGE_MIN"]):
+              print(f"::error::Ingen vellykket innhenting på {age:.0f} minutter"); sys.exit(1)
+          PY
