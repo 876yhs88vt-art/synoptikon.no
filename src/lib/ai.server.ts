@@ -19,7 +19,7 @@ export type ChatResponse = {
 };
 
 /** Running token totals for this process, so a scheduled run can report what it used. */
-export const aiUsage = { calls: 0, promptTokens: 0, completionTokens: 0 };
+export const aiUsage = { calls: 0, promptTokens: 0, completionTokens: 0, byStep: {} as Record<string, { calls: number; promptTokens: number; completionTokens: number }> };
 
 type GatewayCode = 'cancelled' | 'timeout' | 'http' | 'config' | 'network';
 
@@ -79,5 +79,11 @@ export async function generateChatCompletion(
   aiUsage.calls += 1;
   aiUsage.promptTokens += json.usage?.prompt_tokens ?? 0;
   aiUsage.completionTokens += json.usage?.completion_tokens ?? 0;
+  // Per-step totals (identified by the start of the system prompt) show which step costs the most.
+  const step = (request.messages.find(m => m.role === 'system')?.content ?? 'ukjent').replace(/\s+/g, ' ').slice(0, 40);
+  const entry = (aiUsage.byStep[step] ??= { calls: 0, promptTokens: 0, completionTokens: 0 });
+  entry.calls += 1;
+  entry.promptTokens += json.usage?.prompt_tokens ?? 0;
+  entry.completionTokens += json.usage?.completion_tokens ?? 0;
   return json;
 }

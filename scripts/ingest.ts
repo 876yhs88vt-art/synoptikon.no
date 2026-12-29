@@ -31,8 +31,10 @@ const job = await db.from('news_job').select('status,message').eq('id', 'fetch-n
 if (job.error) throw new Error(job.error.message);
 if (job.data.status === 'paused' || job.data.status === 'failed') {
   console.log(`AI-forbruk i denne kjøringen: ${aiUsage.calls} kall, ${aiUsage.promptTokens} input-tokens, ${aiUsage.completionTokens} output-tokens`);
+for (const [step, u] of Object.entries(aiUsage.byStep)) console.log(`  AI-steg «${step}»: ${u.calls} kall, ${u.promptTokens} inn, ${u.completionTokens} ut`);
   console.error(`Jobben er ${job.data.status}: ${job.data.message ?? ''}`);
   process.exit(1);
 }
 console.log(`AI-forbruk i denne kjøringen: ${aiUsage.calls} kall, ${aiUsage.promptTokens} input-tokens, ${aiUsage.completionTokens} output-tokens`);
+for (const [step, u] of Object.entries(aiUsage.byStep)) console.log(`  AI-steg «${step}»: ${u.calls} kall, ${u.promptTokens} inn, ${u.completionTokens} ut`);
 console.log(`done in ${Math.round((Date.now() - started) / 1000)} s`);
